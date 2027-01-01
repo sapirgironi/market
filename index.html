@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 :root {
   --bg: #151520;
@@ -722,7 +723,7 @@ button, input, select, textarea {
   border-radius: 28px;
   padding: 7px 8px;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 2px 0 #ffffff, inset 0 -2px 0 rgba(124, 108, 240, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.75);
@@ -733,14 +734,14 @@ button, input, select, textarea {
   background: transparent;
   color: #514d68;
   border-radius: 20px;
-  padding: 8px 4px 7px;
+  padding: 7px 2px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 800;
   transition: transform 0.14s, background 0.16s, box-shadow 0.16s, color 0.16s;
 }
@@ -815,6 +816,286 @@ button, input, select, textarea {
   body { background: #fff; color: #111; }
   .card, .cat-group { background: #fff; border: 1px solid #ddd; color: #111; box-shadow: none; }
 }
+
+/* Receipt Capture, OCR & Viewer */
+.receipt-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.receipt-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(145deg, rgba(139, 124, 246, 0.28), rgba(99, 102, 241, 0.16));
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.12s ease, background 0.15s ease;
+  text-align: center;
+}
+.receipt-btn:active { transform: scale(0.97); }
+.receipt-btn.secondary {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.receipt-status {
+  font-size: 12.5px;
+  color: #c4b5fd;
+  margin: -4px 0 10px;
+  min-height: 0;
+  display: none;
+}
+.receipt-status.show { display: block; }
+.receipt-preview-wrap {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-strong);
+}
+.receipt-preview-wrap.show { display: flex; }
+.receipt-thumb {
+  width: 52px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+.receipt-preview-info {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.receipt-preview-info strong {
+  display: block;
+  color: #fff;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.receipt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ddd6fe;
+  background: rgba(139, 124, 246, 0.22);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  cursor: pointer;
+}
+.receipt-pill:active { transform: scale(0.96); }
+.receipt-viewer-img {
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #0d0d14;
+  border: 1px solid var(--border-strong);
+  margin: 10px 0 14px;
+  display: block;
+}
+
+/* List Switcher (Supermarket vs Top-ups) */
+.list-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 5px;
+}
+.list-sw-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 12px;
+  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.16s, color 0.16s, transform 0.12s;
+}
+.list-sw-btn:active { transform: scale(0.97); }
+.list-sw-btn.active {
+  background: linear-gradient(135deg, #8b7cf6 0%, #6366f1 100%);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.42);
+}
+.list-sw-btn.active.topups {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.42);
+}
+.list-sw-count {
+  background: rgba(0,0,0,0.22);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+/* Quick Top-up Chips */
+.quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.quick-chip {
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.quick-chip:active { transform: scale(0.95); }
+/* Price & Store Comparison Cards */
+.best-store-banner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(5, 150, 105, 0.10) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.best-store-banner h4 { margin: 0 0 3px; font-size: 13.5px; color: #6ee7b7; }
+.best-store-banner p { margin: 0; font-size: 12px; color: #d1fae5; line-height: 1.4; }
+.item-price-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-radius: 8px;
+  padding: 2px 7px;
+}
+.store-rank-card {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 13px 14px;
+  margin-bottom: 10px;
+}
+.store-rank-card.winner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.06) 100%);
+  border-color: rgba(16, 185, 129, 0.55);
+}
+.store-rank-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.store-rank-name {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.store-rank-total {
+  font-size: 18px;
+  font-weight: 900;
+  color: #6ee7b7;
+}
+.store-rank-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.winner-badge {
+  background: #10b981;
+  color: #052e16;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.diff-badge {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.compare-table th, .compare-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  text-align: right;
+}
+.compare-table th { color: var(--muted); font-weight: 800; font-size: 11px; }
+.compare-table td.best-cell { color: #6ee7b7; font-weight: 900; }
+.sync-row {
+  display: grid;
+  grid-template-columns: 1fr 78px 34px;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 7px;
+}
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.store-chip {
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.06);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.store-chip.active {
+  background: #7c6cf0;
+  border-color: #a78bfa;
+  color: #fff;
+}
+
 </style>
 </head>
 <body>
@@ -866,7 +1147,8 @@ var ICONS = {
   search: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#a78bfa" stroke-width="2.3"/><path d="M20.5 20.5l-4.2-4.2" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/></svg>',
   edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15.5 4.5l4 4L9 19H5v-4L15.5 4.5z" fill="#c4b5fd" stroke="#8b7cf6" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'
+  check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  tag: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12.5 3H6a3 3 0 0 0-3 3v6.5a2 2 0 0 0 .59 1.41l7.5 7.5a2 2 0 0 0 2.82 0l6.5-6.5a2 2 0 0 0 0-2.82l-7.5-7.5A2 2 0 0 0 12.5 3z" fill="#34d399"/><circle cx="8" cy="8" r="1.8" fill="#064e3b"/></svg>'
 };
 
 var KEY = 'super-list-html-v1';
@@ -885,6 +1167,464 @@ var sbModalOpen = false;
 var clearConfirmOpen = false;
 var editIdx = -1;
 var sbError = '';
+var pendingReceiptCart = null;
+var pendingReceiptExp = null;
+var cartOcrStatus = '';
+var expOcrStatus = '';
+var receiptViewerTripIdx = -1;
+var deleteTripIdx = -1;
+var activeList = 'super';
+var priceCompareScope = 'super';
+var priceSearch = '';
+var priceOcrStatus = '';
+var receiptSyncOpen = false;
+var receiptSyncData = null;
+var COMMON_STORES = ['אושר עד', 'מחסני להב', 'רמי לוי', 'שופרסל', 'יוחננוף', 'קרפור', 'מחסני השוק', 'שובל שוק', 'ויקטורי', 'מכולת / השלמות'];
+var QUICK_TOPUPS = [
+  { name: 'חלב 3%', cat: 'מוצרי חלב וביצים' },
+  { name: 'לחם אחיד', cat: 'מאפים ולחם' },
+  { name: 'פיתות', cat: 'מאפים ולחם' },
+  { name: 'ביצים', cat: 'מוצרי חלב וביצים' },
+  { name: 'עגבניות', cat: 'ירקות ופירות' },
+  { name: 'מלפפונים', cat: 'ירקות ופירות' },
+  { name: 'קוטג׳', cat: 'מוצרי חלב וביצים' },
+  { name: 'גבינה צהובה', cat: 'מוצרי חלב וביצים' },
+  { name: 'מים מינרליים', cat: 'שתייה' },
+  { name: 'מגבונים', cat: 'טיפוח ובריאות' }
+];
+
+/* Receipt Image Compression & Israeli OCR Parser */
+function compressReceiptImage(file, cb) {
+  var reader = new FileReader();
+  reader.onerror = function () { cb(null); };
+  reader.onload = function (ev) {
+    var img = new Image();
+    img.onerror = function () { cb(ev.target.result); };
+    img.onload = function () {
+      try {
+        var maxW = 600;
+        var w = img.width;
+        var h = img.height;
+        if (w > maxW) {
+          h = Math.round(h * (maxW / w));
+          w = maxW;
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        cb(canvas.toDataURL('image/jpeg', 0.65));
+      } catch (err) {
+        cb(ev.target.result);
+      }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function normProdKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/["״׳'`.,\-_/\\()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getAllKnownProductNames() {
+  var map = {};
+  (S && S.items ? S.items : []).forEach(function (it) { if (it && it.name) map[it.name.trim()] = true; });
+  (S && S.catalog ? S.catalog : []).forEach(function (c) { if (c && c.name) map[c.name.trim()] = true; });
+  (S && S.regulars ? S.regulars : []).forEach(function (r) { if (r && r.name) map[r.name.trim()] = true; });
+  if (S && S.priceBook) {
+    Object.keys(S.priceBook).forEach(function (k) {
+      if (S.priceBook[k] && S.priceBook[k].name) map[S.priceBook[k].name.trim()] = true;
+    });
+  }
+  return Object.keys(map);
+}
+
+function matchProductName(rawName) {
+  var cleaned = String(rawName || '')
+    .replace(/\b\d{6,14}\b/g, ' ')
+    .replace(/[\*\#\|~_=<>]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  var nk = normProdKey(cleaned);
+  if (!nk) return '';
+  var known = getAllKnownProductNames();
+  // 1. Exact normalized match
+  for (var i = 0; i < known.length; i++) {
+    if (normProdKey(known[i]) === nk) return known[i];
+  }
+  // 2. Substring / token overlap match
+  var rawTokens = nk.split(' ').filter(function (w) { return w.length >= 2; });
+  var bestName = '';
+  var bestScore = 0;
+  for (var j = 0; j < known.length; j++) {
+    var kn = normProdKey(known[j]);
+    if (!kn) continue;
+    var score = 0;
+    if (nk.indexOf(kn) !== -1 && kn.length >= 3) score = 3 + kn.length / 20;
+    else if (kn.indexOf(nk) !== -1 && nk.length >= 3) score = 2.5 + nk.length / 20;
+    else {
+      var kTokens = kn.split(' ').filter(function (w) { return w.length >= 2; });
+      var hits = 0;
+      for (var t = 0; t < kTokens.length; t++) {
+        if (rawTokens.indexOf(kTokens[t]) !== -1) hits++;
+      }
+      if (hits > 0 && kTokens.length > 0) {
+        score = (hits / kTokens.length) * 2.2;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestName = known[j];
+    }
+  }
+  return bestScore >= 1.4 ? bestName : cleaned;
+}
+
+function setProductStorePrice(productName, storeName, price, dateStr) {
+  var name = String(productName || '').trim();
+  var store = String(storeName || '').trim();
+  var p = Math.round(Number(price) * 100) / 100;
+  if (!name || !store || !(p > 0)) return;
+  if (!S.priceBook) S.priceBook = {};
+  var key = normProdKey(name);
+  if (!S.priceBook[key]) S.priceBook[key] = { name: name, prices: {} };
+  S.priceBook[key].name = name;
+  if (!S.priceBook[key].prices) S.priceBook[key].prices = {};
+  S.priceBook[key].prices[store] = {
+    price: p,
+    date: dateStr || new Date().toISOString().slice(0, 10)
+  };
+}
+
+function getProductPrices(productName) {
+  if (!S || !S.priceBook) return null;
+  var key = normProdKey(productName);
+  if (S.priceBook[key] && S.priceBook[key].prices) return S.priceBook[key].prices;
+  // Soft fallback if item name slightly differs
+  var keys = Object.keys(S.priceBook);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (k.length >= 3 && (key.indexOf(k) !== -1 || k.indexOf(key) !== -1)) {
+      return S.priceBook[k].prices;
+    }
+  }
+  return null;
+}
+
+function getBestPriceForItem(productName) {
+  var prices = getProductPrices(productName);
+  if (!prices) return null;
+  var best = null;
+  Object.keys(prices).forEach(function (st) {
+    var entry = prices[st];
+    if (entry && entry.price > 0) {
+      if (!best || entry.price < best.price) {
+        best = { store: st, price: entry.price, date: entry.date || '' };
+      }
+    }
+  });
+  return best;
+}
+
+function computeStoreComparison(scope) {
+  var listItems = (S && S.items ? S.items : []).filter(function (it) {
+    var lt = it.listType || 'super';
+    if (scope === 'all') return true;
+    return lt === scope;
+  });
+  var storesMap = {};
+  if (S && S.priceBook) {
+    Object.keys(S.priceBook).forEach(function (k) {
+      var ps = S.priceBook[k] && S.priceBook[k].prices ? S.priceBook[k].prices : {};
+      Object.keys(ps).forEach(function (st) { storesMap[st] = true; });
+    });
+  }
+  var allStores = Object.keys(storesMap);
+  var storeStats = [];
+  allStores.forEach(function (store) {
+    var total = 0;
+    var pricedCount = 0;
+    var missingCount = 0;
+    var details = [];
+    listItems.forEach(function (it) {
+      var qty = Number(it.quantity) || 1;
+      var ps = getProductPrices(it.name);
+      if (ps && ps[store] && ps[store].price > 0) {
+        var lineSum = Math.round(ps[store].price * qty * 100) / 100;
+        total += lineSum;
+        pricedCount++;
+        details.push({ name: it.name, qty: qty, unitPrice: ps[store].price, lineSum: lineSum });
+      } else {
+        missingCount++;
+      }
+    });
+    if (pricedCount > 0) {
+      storeStats.push({
+        store: store,
+        total: Math.round(total * 100) / 100,
+        pricedCount: pricedCount,
+        missingCount: missingCount,
+        totalItems: listItems.length,
+        details: details
+      });
+    }
+  });
+  // Sort: highest coverage first if major gap, else lowest total
+  storeStats.sort(function (a, b) {
+    if (a.pricedCount !== b.pricedCount && Math.abs(a.pricedCount - b.pricedCount) >= 2) {
+      return b.pricedCount - a.pricedCount;
+    }
+    return a.total - b.total;
+  });
+  // Also compute pure cheapest among stores with same max coverage or overall
+  var minTotal = storeStats.length ? Math.min.apply(null, storeStats.map(function (s) { return s.total; })) : 0;
+  return {
+    items: listItems,
+    stores: storeStats,
+    cheapestTotal: minTotal
+  };
+}
+
+function parseIsraeliReceiptText(rawText) {
+  var text = String(rawText || '');
+  var result = { store: '', total: null, date: '', items: [] };
+
+  var chains = [
+    { name: 'אושר עד', keys: ['אושר עד', 'osher ad'] },
+    { name: 'מחסני להב', keys: ['מחסני להב', 'סופר להב', 'להב בע"מ', 'להב שיווק'] },
+    { name: 'שופרסל', keys: ['שופרסל', 'shufersal', 'שופר סל'] },
+    { name: 'רמי לוי', keys: ['רמי לוי', 'rami levy', 'רמי לוי שיווק'] },
+    { name: 'יוחננוף', keys: ['יוחננוף', 'yochananof'] },
+    { name: 'ויקטורי', keys: ['ויקטורי', 'victory'] },
+    { name: 'מחסני השוק', keys: ['מחסני השוק'] },
+    { name: 'שובל שוק', keys: ['שובל שוק', 'שובל'] },
+    { name: 'קרפור', keys: ['קרפור', 'carrefour'] },
+    { name: 'חצי חינם', keys: ['חצי חינם'] },
+    { name: 'יינות ביתן', keys: ['יינות ביתן', 'ביתן מרקט'] },
+    { name: 'טיב טעם', keys: ['טיב טעם', 'tiv taam'] },
+    { name: 'פרש מרקט', keys: ['פרש מרקט', 'fresh market'] },
+    { name: 'קינג סטור', keys: ['קינג סטור', 'king store'] },
+    { name: 'קשת טעמים', keys: ['קשת טעמים'] },
+    { name: 'סופר-פארם', keys: ['סופר-פארם', 'סופר פארם', 'super-pharm', 'superpharm'] },
+    { name: 'יש חסד', keys: ['יש חסד', 'יש בשכונה'] },
+    { name: 'שוק העיר', keys: ['שוק העיר'] },
+    { name: 'מעיין 2000', keys: ['מעיין 2000', 'מעין 2000'] },
+    { name: 'זול ובגדול', keys: ['זול ובגדול'] },
+    { name: 'AM:PM', keys: ['am:pm', 'am pm', 'ampm'] },
+    { name: 'סופר יודה', keys: ['סופר יודה'] },
+    { name: 'סטופ מרקט', keys: ['סטופ מרקט', 'stop market'] },
+    { name: 'שוק מהדרין', keys: ['שוק מהדרין'] }
+  ];
+  var lower = text.toLowerCase();
+  for (var c = 0; c < chains.length; c++) {
+    for (var k = 0; k < chains[c].keys.length; k++) {
+      if (lower.indexOf(chains[c].keys[k]) !== -1) {
+        result.store = chains[c].name;
+        break;
+      }
+    }
+    if (result.store) break;
+  }
+
+  /* Date detection */
+  var dateMatch = text.match(/\b(0?[1-9]|[12][0-9]|3[01])[\/\.\-](0?[1-9]|1[0-2])[\/\.\-](20\d{2}|\d{2})\b/);
+  if (dateMatch) {
+    var dd = ('0' + dateMatch[1]).slice(-2);
+    var mm = ('0' + dateMatch[2]).slice(-2);
+    var yy = dateMatch[3].length === 2 ? ('20' + dateMatch[3]) : dateMatch[3];
+    result.date = yy + '-' + mm + '-' + dd;
+  }
+
+  /* Total & Line-Item Detection */
+  var lines = text.split(/\r?\n/);
+  var totalKeywords = /(סה["״׳']?כ|לתשלום|סך\s*הכ?ול|סכום\s*לתשלום|לתשלום\s*באשראי|אשראי|חיוב|total|amount|to\s*pay)/i;
+  var skipItemKeywords = /(סה["״׳']?כ|לתשלום|סך\s*הכ?ול|מע["״׳']?מ|אשראי|ויזה|מסטרקארד|עודף|מזומן|הנחה|מבצע|קופאי|תודה|טלפון|ח\.?פ\.?|ע\.?מ\.?|קבלה|חשבונית|מועדון|נקודות|שקיות|ביטול|החזר|total|subtotal|vat|change|visa|cash|credit)/i;
+  var keywordAmounts = [];
+  var allAmounts = [];
+  var parsedItems = [];
+
+  for (var i = 0; i < lines.length; i++) {
+    var ln = lines[i].trim();
+    if (!ln) continue;
+    var matches = ln.match(/\d{1,4}(?:,\d{3})*\.\d{2}/g);
+    if (matches) {
+      for (var j = 0; j < matches.length; j++) {
+        var val = parseFloat(matches[j].replace(/,/g, ''));
+        if (val >= 0.5 && val <= 15000) {
+          allAmounts.push(val);
+          if (totalKeywords.test(ln)) keywordAmounts.push(val);
+        }
+      }
+      if (!skipItemKeywords.test(ln)) {
+        // Extract product text (remove numbers/prices/barcodes/currency)
+        var lastPrice = parseFloat(matches[matches.length - 1].replace(/,/g, ''));
+        var namePart = ln
+          .replace(/\d{1,4}(?:,\d{3})*\.\d{2}/g, ' ')
+          .replace(/\b\d{5,14}\b/g, ' ')
+          .replace(/[₪\$]/g, ' ')
+          .replace(/\b\d+\s*[xX×]\b/g, ' ')
+          .replace(/[\-\|_=~]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        var hasHebrew = /[\u0590-\u05FF]{2,}/.test(namePart);
+        if (hasHebrew && lastPrice >= 0.5 && lastPrice <= 600) {
+          var matched = matchProductName(namePart);
+          parsedItems.push({
+            rawName: namePart,
+            name: matched || namePart,
+            price: Math.round(lastPrice * 100) / 100
+          });
+        }
+      }
+    }
+  }
+  if (keywordAmounts.length) {
+    result.total = Math.max.apply(null, keywordAmounts);
+  } else if (allAmounts.length) {
+    result.total = Math.max.apply(null, allAmounts);
+  }
+  result.items = parsedItems;
+  return result;
+}
+
+function updateReceiptPreviewDOM(mode) {
+  var isCart = (mode === 'cart');
+  var imgData = isCart ? pendingReceiptCart : pendingReceiptExp;
+  var statusTxt = isCart ? cartOcrStatus : expOcrStatus;
+  var statusEl = document.getElementById(isCart ? 'cart-ocr-status' : 'exp-ocr-status');
+  var wrapEl = document.getElementById(isCart ? 'cart-receipt-preview' : 'exp-receipt-preview');
+  var thumbEl = document.getElementById(isCart ? 'cart-receipt-thumb' : 'exp-receipt-thumb');
+  if (statusEl) {
+    statusEl.textContent = statusTxt || '';
+    statusEl.className = 'receipt-status' + (statusTxt ? ' show' : '');
+  }
+  if (wrapEl) {
+    wrapEl.className = 'receipt-preview-wrap' + (imgData ? ' show' : '');
+  }
+  if (thumbEl && imgData) {
+    thumbEl.src = imgData;
+  }
+}
+
+function openReceiptSyncModal(parsed, imgData, sourceMode) {
+  var items = (parsed && parsed.items && parsed.items.length) ? parsed.items.slice() : [
+    { rawName: '', name: '', price: '' }
+  ];
+  receiptSyncData = {
+    store: (parsed && parsed.store) ? parsed.store : '',
+    date: (parsed && parsed.date) ? parsed.date : new Date().toISOString().slice(0, 10),
+    total: (parsed && parsed.total) ? Number(parsed.total).toFixed(2) : '',
+    payer: 'משותף',
+    listType: activeList || 'super',
+    saveTrip: (sourceMode === 'prices'),
+    imgData: imgData || null,
+    items: items
+  };
+  receiptSyncOpen = true;
+  render();
+}
+
+function handleReceiptFile(file, mode) {
+  if (!file) return;
+  var isCart = (mode === 'cart');
+  var isPrices = (mode === 'prices');
+  var startMsg = 'שומר תמונת קבלה ומפענח מוצרים ומחירים...';
+  if (isCart) cartOcrStatus = startMsg;
+  else if (isPrices) { priceOcrStatus = startMsg; render(); }
+  else expOcrStatus = startMsg;
+  if (!isPrices) updateReceiptPreviewDOM(mode);
+
+  compressReceiptImage(file, function (dataUrl) {
+    if (dataUrl) {
+      if (isCart) pendingReceiptCart = dataUrl;
+      else if (!isPrices) pendingReceiptExp = dataUrl;
+      if (!isPrices) updateReceiptPreviewDOM(mode);
+    }
+    if (typeof window.Tesseract === 'undefined' || !window.Tesseract.recognize) {
+      var fallbackMsg = 'תמונת הקבלה צורפה — אפשר למלא מוצרים ומחירים ידנית ולשמור.';
+      if (isCart) cartOcrStatus = fallbackMsg;
+      else if (isPrices) {
+        priceOcrStatus = '';
+        openReceiptSyncModal({ store: '', total: null, date: '', items: [] }, dataUrl, 'prices');
+        return;
+      } else expOcrStatus = fallbackMsg;
+      updateReceiptPreviewDOM(mode);
+      toast('הקבלה צורפה ✓');
+      return;
+    }
+    window.Tesseract.recognize(file, 'heb+eng', {
+      logger: function (m) {
+        if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+          var pct = Math.round(m.progress * 100);
+          var msg = 'סורק קבלה ומוצרים... ' + pct + '%';
+          if (isCart) cartOcrStatus = msg;
+          else if (isPrices) {
+            priceOcrStatus = msg;
+            var psEl = document.getElementById('price-ocr-status');
+            if (psEl) { psEl.textContent = msg; psEl.className = 'receipt-status show'; }
+          } else expOcrStatus = msg;
+          if (!isPrices) updateReceiptPreviewDOM(mode);
+        }
+      }
+    }).then(function (res) {
+      var txt = (res && res.data && res.data.text) ? res.data.text : '';
+      var parsed = parseIsraeliReceiptText(txt);
+      if (isPrices) {
+        priceOcrStatus = '';
+        openReceiptSyncModal(parsed, dataUrl, 'prices');
+        toast(parsed.items.length ? ('זוהו ' + parsed.items.length + ' מוצרים מהקבלה ✓') : 'הקבלה נסרקה — אפשר לערוך ולהוסיף מוצרים');
+        return;
+      }
+      var foundParts = [];
+      if (parsed.total) {
+        var totEl = document.getElementById(isCart ? 'finish-total' : 'e-total');
+        if (totEl) totEl.value = parsed.total.toFixed(2);
+        foundParts.push('סכום ' + fmtMoney(parsed.total));
+      }
+      if (parsed.store) {
+        var stEl = document.getElementById(isCart ? 'finish-store' : 'e-store');
+        if (stEl) stEl.value = parsed.store;
+        foundParts.push(parsed.store);
+      }
+      if (!isCart && parsed.date) {
+        var dtEl = document.getElementById('e-date');
+        if (dtEl) dtEl.value = parsed.date;
+        foundParts.push('תאריך ' + parsed.date);
+      }
+      if (parsed.items && parsed.items.length) {
+        foundParts.push(parsed.items.length + ' מוצרים למחירון');
+        window._lastParsedReceipt = { parsed: parsed, imgData: dataUrl };
+      }
+      var doneMsg = foundParts.length
+        ? 'זוהה מהקבלה: ' + foundParts.join(' · ')
+        : 'הקבלה צורפה לתיעוד — לא זוהה סכום ברור, מלאו ידנית ושמרו.';
+      if (isCart) cartOcrStatus = doneMsg;
+      else expOcrStatus = doneMsg;
+      updateReceiptPreviewDOM(mode);
+      if (parsed.items && parsed.items.length) {
+        openReceiptSyncModal(parsed, dataUrl, mode);
+      }
+      toast(foundParts.length ? 'הקבלה נסרקה בהצלחה ✓' : 'הקבלה צורפה ✓');
+    }).catch(function () {
+      if (isPrices) {
+        priceOcrStatus = '';
+        openReceiptSyncModal({ store: '', total: null, date: '', items: [] }, dataUrl, 'prices');
+        return;
+      }
+      var errMsg = 'הקבלה צורפה לתיעוד — מלאו את הסכום ידנית ולחצו שמירה.';
+      if (isCart) cartOcrStatus = errMsg;
+      else expOcrStatus = errMsg;
+      updateReceiptPreviewDOM(mode);
+      toast('הקבלה צורפה ✓');
+    });
+  });
+}
 
 var S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
@@ -894,6 +1634,7 @@ if (!S.catalog || !S.catalog.length) S.catalog = SEED.catalog.slice();
 if (!S.regulars) S.regulars = [];
 if (!S.trips) S.trips = [];
 if (!S.budgets) S.budgets = { monthly: null, weekly: null };
+if (!S.priceBook) S.priceBook = {};
 
 var tab = 'buy';
 var buyQuery = '';
@@ -970,6 +1711,7 @@ function sbPullNow(silent) {
         if (!S.catalog || !S.catalog.length) S.catalog = SEED.catalog.slice();
         if (!S.regulars) S.regulars = [];
         if (!S.trips) S.trips = [];
+        if (!S.priceBook) S.priceBook = {};
         try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
         render();
         sbApplyingRemote = false;
@@ -994,6 +1736,7 @@ function sbSubscribe() {
       sbApplyingRemote = true;
       sbLastRemoteAt = rec.updated_at || sbLastRemoteAt;
       S = rec.data;
+      if (!S.priceBook) S.priceBook = {};
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
       render();
       sbApplyingRemote = false;
@@ -1030,17 +1773,19 @@ function sbInit() {
 }
 
 /* Item Operations */
-function findItemIndexByName(name) {
+function findItemIndexByName(name, listType) {
   var n = String(name || '').trim();
+  var lt = listType || activeList || 'super';
   for (var i = 0; i < S.items.length; i++) {
-    if (S.items[i].name.trim() === n) return i;
+    if (S.items[i].name.trim() === n && (S.items[i].listType || 'super') === lt) return i;
   }
   return -1;
 }
-function addOrBumpItem(name, category, qty, unit, note) {
+function addOrBumpItem(name, category, qty, unit, note, listType) {
   name = String(name || '').trim();
   if (!name) return;
-  var idx = findItemIndexByName(name);
+  var lt = listType || activeList || 'super';
+  var idx = findItemIndexByName(name, lt);
   var step = unit === 'ק״ג' ? 0.5 : 1;
   if (idx >= 0) {
     S.items[idx].inCart = false;
@@ -1054,9 +1799,10 @@ function addOrBumpItem(name, category, qty, unit, note) {
       quantity: qty || step,
       unit: unit || '',
       note: note || '',
-      inCart: false
+      inCart: false,
+      listType: lt
     });
-    toast('נוסף לרשימה: ' + name);
+    toast((lt === 'topups' ? 'נוסף להשלמות: ' : 'נוסף לסופר: ') + name);
   }
   save();
   render();
@@ -1098,35 +1844,74 @@ function exportCSV() {
 }
 
 /* Render Views */
+function renderListSwitcher() {
+  var superCnt = 0, topupCnt = 0;
+  (S.items || []).forEach(function (it) {
+    if (it.inCart) return;
+    if ((it.listType || 'super') === 'topups') topupCnt++;
+    else superCnt++;
+  });
+  return '<div class="list-switcher">' +
+    '<button type="button" class="list-sw-btn ' + (activeList === 'super' ? 'active' : '') + '" data-listtype="super">🛒 קנייה בסופר <span class="list-sw-count">' + superCnt + '</span></button>' +
+    '<button type="button" class="list-sw-btn ' + (activeList === 'topups' ? 'active topups' : '') + '" data-listtype="topups">🥐 רשימת השלמות <span class="list-sw-count">' + topupCnt + '</span></button>' +
+  '</div>';
+}
+
 function renderBuyTab() {
   var q = buyQuery.trim().toLowerCase();
   var filtered = [];
   for (var i = 0; i < S.items.length; i++) {
     var it = S.items[i];
     if (it.inCart) continue;
+    if ((it.listType || 'super') !== activeList) continue;
     if (q && it.name.toLowerCase().indexOf(q) === -1 && (it.category || '').toLowerCase().indexOf(q) === -1) continue;
     filtered.push({ idx: i, item: it });
   }
   var html = '';
-  html += '<div class="promo-card">' +
-    '<div class="promo-left">' +
-      '<div class="promo-icon-badge">' + ICONS.wallet + '</div>' +
-      '<div class="promo-text"><h4>סנכרון אוטומטי עם תקציב הבית</h4>' +
-      '<p>סיום קנייה בסל או הזנה ב«הוצאות» מעדכנים את התקציב מיד.</p></div>' +
-    '</div>' +
-    '<button class="btn-purple" data-goto="expenses">הוצאות</button>' +
+  html += renderListSwitcher();
+
+  // Live Cart Price Comparison Banner
+  var cmp = computeStoreComparison(activeList);
+  if (cmp.stores.length > 0) {
+    var best = cmp.stores[0];
+    var second = cmp.stores.length > 1 ? cmp.stores[1] : null;
+    var diffTxt = second ? (' · חוסך ' + fmtMoney(Math.max(0, second.total - best.total)) + ' מול ' + esc(second.store)) : '';
+    html += '<div class="best-store-banner">' +
+      '<div>' +
+        '<h4>🏆 הכי משתלם לסל: ' + esc(best.store) + ' — ' + fmtMoney(best.total) + '</h4>' +
+        '<p>' + best.pricedCount + ' מתוך ' + best.totalItems + ' מוצרים מתומחרים' + diffTxt + '</p>' +
+      '</div>' +
+      '<button type="button" class="btn-purple" data-goto="prices" style="padding:7px 11px;font-size:12px;white-space:nowrap">השוואת סל</button>' +
     '</div>';
+  } else {
+    html += '<div class="promo-card">' +
+      '<div class="promo-left">' +
+        '<div class="promo-icon-badge">' + ICONS.tag + '</div>' +
+        '<div class="promo-text"><h4>תכנון קנייה והשוואת מחירים</h4>' +
+        '<p>צלמו קבלה מאושר עד או מחסני להב — ונחשב איפה הסל הכי זול.</p></div>' +
+      '</div>' +
+      '<button class="btn-purple" data-goto="prices">מחירים</button>' +
+    '</div>';
+  }
+
+  if (activeList === 'topups') {
+    html += '<div class="quick-chips">' +
+      QUICK_TOPUPS.map(function (qt) {
+        return '<button type="button" class="quick-chip" data-quicktopup="' + esc(qt.name) + '" data-qtcat="' + esc(qt.cat) + '">+ ' + esc(qt.name) + '</button>';
+      }).join('') +
+    '</div>';
+  }
 
   html += '<div class="search-wrap">' +
     '<span class="search-icon">' + ICONS.search + '</span>' +
-    '<input class="search-input" id="buy-search" type="search" placeholder="חפש מוצר ברשימה..." value="' + esc(buyQuery) + '">' +
+    '<input class="search-input" id="buy-search" type="search" placeholder="' + (activeList === 'topups' ? 'חפש ברשימת ההשלמות...' : 'חפש מוצר ברשימת הסופר...') + '" value="' + esc(buyQuery) + '">' +
     '</div>';
 
   if (filtered.length === 0) {
     html += '<div class="empty-state">' +
       '<div class="empty-icon">' + ICONS.list + '</div>' +
-      '<h3>' + (q ? 'לא נמצאו מוצרים תואמים' : 'הרשימה ריקה!') + '</h3>' +
-      '<p>' + (q ? 'נסה מילת חיפוש אחרת.' : 'לחץ על «להוסיף» כדי לבחור מוצרים מהמדפים.') + '</p>' +
+      '<h3>' + (q ? 'לא נמצאו מוצרים תואמים' : (activeList === 'topups' ? 'רשימת ההשלמות ריקה!' : 'רשימת הסופר ריקה!')) + '</h3>' +
+      '<p>' + (q ? 'נסה מילת חיפוש אחרת.' : (activeList === 'topups' ? 'לחצי על אחד המוצרים המהירים למעלה או עברי ל«להוסיף».' : 'לחץ על «להוסיף» כדי לבחור מוצרים מהמדפים.')) + '</p>' +
       '<button class="btn-purple" data-goto="add">הוספת מוצרים</button>' +
       '</div>';
     return html;
@@ -1162,12 +1947,19 @@ function renderBuyTab() {
       var metaParts = [];
       if (it.unit) metaParts.push(it.unit);
       if (it.note) metaParts.push(it.note);
+      var bestP = getBestPriceForItem(it.name);
+      var priceHtml = '';
+      if (bestP) {
+        var lineEst = Math.round(bestP.price * (Number(it.quantity) || 1) * 100) / 100;
+        priceHtml = '<div class="item-price-tag">🏷️ ' + esc(bestP.store) + ': ' + fmtMoney(bestP.price) + (Number(it.quantity) > 1 ? ' (סה״כ ' + fmtMoney(lineEst) + ')' : '') + '</div>';
+      }
       html += '<div class="item-row">' +
         '<div class="item-main" data-toggle="' + entry.idx + '">' +
           '<span class="item-check" style="--cat-color:' + st.base + '"></span>' +
           '<div class="item-info">' +
             '<div class="item-name">' + esc(it.name) + '</div>' +
             (metaParts.length ? '<div class="item-meta">' + esc(metaParts.join(' · ')) + '</div>' : '') +
+            priceHtml +
           '</div>' +
         '</div>' +
         '<div class="item-actions">' +
@@ -1187,6 +1979,7 @@ function renderBuyTab() {
 
 function renderAddTab() {
   var html = '';
+  html += renderListSwitcher();
   html += '<div class="card">' +
     '<h3 class="card-title">מה צריך לקנות?</h3>' +
     '<form id="add-form">' +
@@ -1337,6 +2130,16 @@ function renderCartTab(toBuyCount) {
   var html = '';
   html += '<div class="card">' +
     '<h3 class="card-title">סיום קנייה ושליחה לתקציב הבית</h3>' +
+    '<div class="receipt-bar">' +
+      '<label class="receipt-btn">📸 צלם קבלה<input type="file" id="cart-receipt-cam" accept="image/*" capture="environment" style="display:none"></label>' +
+      '<label class="receipt-btn secondary">🖼️ העלה מהגלריה<input type="file" id="cart-receipt-gal" accept="image/*" style="display:none"></label>' +
+    '</div>' +
+    '<div id="cart-ocr-status" class="receipt-status' + (cartOcrStatus ? ' show' : '') + '">' + esc(cartOcrStatus) + '</div>' +
+    '<div id="cart-receipt-preview" class="receipt-preview-wrap' + (pendingReceiptCart ? ' show' : '') + '">' +
+      '<img id="cart-receipt-thumb" class="receipt-thumb" src="' + (pendingReceiptCart || '') + '" alt="תצוגה מקדימה של קבלה">' +
+      '<div class="receipt-preview-info"><strong>קבלה מצורפת לתיעוד</strong>תישמר בהיסטוריית הקניות</div>' +
+      '<button type="button" class="btn-ghost" id="cart-receipt-clear" style="padding:7px 10px;font-size:12px">הסר</button>' +
+    '</div>' +
     '<form id="finish-form">' +
       '<div class="row-2">' +
         '<div class="field"><label>סכום הקנייה (₪)</label><input class="input" id="finish-total" type="number" step="0.01" min="0" placeholder="למשל 420" required></div>' +
@@ -1391,6 +2194,16 @@ function renderExpensesTab() {
 
   html += '<div class="card">' +
     '<h3 class="card-title">הוספת קנייה / הוצאת סופר</h3>' +
+    '<div class="receipt-bar">' +
+      '<label class="receipt-btn">📸 צלם קבלה<input type="file" id="exp-receipt-cam" accept="image/*" capture="environment" style="display:none"></label>' +
+      '<label class="receipt-btn secondary">🖼️ העלה מהגלריה<input type="file" id="exp-receipt-gal" accept="image/*" style="display:none"></label>' +
+    '</div>' +
+    '<div id="exp-ocr-status" class="receipt-status' + (expOcrStatus ? ' show' : '') + '">' + esc(expOcrStatus) + '</div>' +
+    '<div id="exp-receipt-preview" class="receipt-preview-wrap' + (pendingReceiptExp ? ' show' : '') + '">' +
+      '<img id="exp-receipt-thumb" class="receipt-thumb" src="' + (pendingReceiptExp || '') + '" alt="תצוגה מקדימה של קבלה">' +
+      '<div class="receipt-preview-info"><strong>קבלה מצורפת לתיעוד</strong>תישמר בהיסטוריית הקניות</div>' +
+      '<button type="button" class="btn-ghost" id="exp-receipt-clear" style="padding:7px 10px;font-size:12px">הסר</button>' +
+    '</div>' +
     '<form id="expense-form">' +
       '<div class="row-2">' +
         '<div class="field"><label>סכום (₪)</label><input class="input" id="e-total" type="number" step="0.01" min="0" placeholder="למשל 350" required></div>' +
@@ -1420,8 +2233,139 @@ function renderExpensesTab() {
           '<span class="payer-tag">' + esc(t.payer || 'משותף') + '</span></div>' +
         '<div style="font-size:12px;color:var(--muted)">' + esc(t.date || '') + (t.itemsCount ? ' · ' + t.itemsCount + ' מוצרים' : '') + '</div></div>' +
         '<div style="display:flex;align-items:center;gap:8px">' +
+          (t.receiptImg ? '<button type="button" class="receipt-pill" data-viewreceipt="' + origIdx + '">🧾 קבלה</button>' : '') +
           '<span class="exp-amount">' + fmtMoney(t.total) + '</span>' +
-          '<button class="icon-btn" data-deltrip="' + origIdx + '" aria-label="מחק">' + ICONS.trash + '</button>' +
+          '<button type="button" class="icon-btn" data-deltrip="' + origIdx + '" aria-label="מחק">' + ICONS.trash + '</button>' +
+        '</div>' +
+      '</div>';
+    });
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderPricesTab() {
+  var html = '';
+  // 1. Receipt Scan & Price Sync Card
+  html += '<div class="card">' +
+    '<h3 class="card-title">📸 סריקת קבלה וסנכרון מחירים לסופר</h3>' +
+    '<p style="margin:0 0 10px;font-size:12.5px;color:var(--muted);line-height:1.45">צלמו או העלו קבלה (מאושר עד, מחסני להב, רמי לוי ועוד) — האפליקציה תזהה את המוצרים והמחירים ותסנכרן אותם למחירון כדי להשוות סלים.</p>' +
+    '<div class="receipt-bar">' +
+      '<label class="receipt-btn">📸 צלם קבלה לסנכרון<input type="file" id="price-receipt-cam" accept="image/*" capture="environment" style="display:none"></label>' +
+      '<label class="receipt-btn secondary">🖼️ העלה קבלה מהגלריה<input type="file" id="price-receipt-gal" accept="image/*" style="display:none"></label>' +
+    '</div>' +
+    '<div id="price-ocr-status" class="receipt-status' + (priceOcrStatus ? ' show' : '') + '">' + esc(priceOcrStatus) + '</div>' +
+    '<button type="button" class="btn-ghost" id="open-manual-receipt-sync" style="width:100%;margin-top:8px;font-size:12.5px">+ הזנת קבלה / מחירי סופר ידנית</button>' +
+  '</div>';
+
+  // 2. Cart Comparison Card ("איפה הכי משתלם לקנות?")
+  var cmp = computeStoreComparison(priceCompareScope);
+  html += '<div class="card">' +
+    '<h3 class="card-title">🏆 השוואת מחיר הסל — איפה הכי משתלם?</h3>' +
+    '<div class="pill-group" style="margin-bottom:12px">' +
+      '<button type="button" class="pill ' + (priceCompareScope === 'super' ? 'active' : '') + '" data-cmpscope="super">🛒 רשימת הסופר</button>' +
+      '<button type="button" class="pill ' + (priceCompareScope === 'topups' ? 'active' : '') + '" data-cmpscope="topups">🥐 השלמות</button>' +
+      '<button type="button" class="pill ' + (priceCompareScope === 'all' ? 'active' : '') + '" data-cmpscope="all">הכול יחד</button>' +
+    '</div>';
+
+  if (!cmp.items.length) {
+    html += '<p style="margin:0;font-size:13px;color:var(--muted)">אין כרגע מוצרים ברשימה הזו. הוסיפו מוצרים כדי לראות כמה יעלה הסל בכל סופר.</p>';
+  } else if (!cmp.stores.length) {
+    html += '<p style="margin:0;font-size:13px;color:var(--muted)">עדיין אין מחירים שמורים למוצרים שברשימה. צלמו קבלה למעלה או הזינו מחירים למטה (למשל לאושר עד ומחסני להב) וההשוואה תופיע כאן אוטומטית.</p>';
+  } else {
+    var bestTotal = cmp.stores[0].total;
+    cmp.stores.forEach(function (st, idx) {
+      var isWinner = idx === 0;
+      var diff = Math.round((st.total - bestTotal) * 100) / 100;
+      html += '<div class="store-rank-card ' + (isWinner ? 'winner' : '') + '">' +
+        '<div class="store-rank-top">' +
+          '<div class="store-rank-name">' + (isWinner ? '🏆 ' : (idx + 1) + '. ') + esc(st.store) +
+            (isWinner ? '<span class="winner-badge">הכי משתלם!</span>' : (diff > 0 ? '<span class="diff-badge">+' + fmtMoney(diff) + '</span>' : '')) +
+          '</div>' +
+          '<div class="store-rank-total">' + fmtMoney(st.total) + '</div>' +
+        '</div>' +
+        '<div class="store-rank-meta">' +
+          '<span>מתומחרים: ' + st.pricedCount + ' מתוך ' + st.totalItems + ' מוצרים</span>' +
+          (st.missingCount > 0 ? '<span>חסר מחיר ל־' + st.missingCount + '</span>' : '<span style="color:#6ee7b7">כיסוי מלא ✓</span>') +
+        '</div>' +
+      '</div>';
+    });
+
+    // Side-by-side item breakdown across top 3 stores
+    var topStores = cmp.stores.slice(0, 3).map(function (s) { return s.store; });
+    html += '<div style="margin-top:12px;overflow-x:auto">' +
+      '<div style="font-size:12px;font-weight:800;color:#cbd5e1;margin-bottom:4px">פירוט מוצרי הסל לפי סופר:</div>' +
+      '<table class="compare-table"><thead><tr><th>מוצר</th>' +
+      topStores.map(function (sn) { return '<th>' + esc(sn) + '</th>'; }).join('') +
+      '</tr></thead><tbody>';
+    cmp.items.forEach(function (it) {
+      var ps = getProductPrices(it.name) || {};
+      var rowPrices = topStores.map(function (sn) { return (ps[sn] && ps[sn].price > 0) ? ps[sn].price : null; });
+      var valid = rowPrices.filter(function (v) { return v !== null; });
+      var minP = valid.length ? Math.min.apply(null, valid) : null;
+      html += '<tr><td>' + esc(it.name) + (Number(it.quantity) > 1 ? ' <span style="color:var(--muted)">×' + fmtQty(it.quantity) + '</span>' : '') + '</td>' +
+        rowPrices.map(function (v) {
+          if (v === null) return '<td style="color:var(--muted)">—</td>';
+          var isMin = (minP !== null && v === minP && valid.length > 1);
+          return '<td class="' + (isMin ? 'best-cell' : '') + '">' + fmtMoney(v) + (isMin ? ' ✓' : '') + '</td>';
+        }).join('') +
+      '</tr>';
+    });
+    html += '</tbody></table></div>';
+  }
+  html += '</div>';
+
+  // 3. Manual Add / Update Store Price Form
+  var knownNames = getAllKnownProductNames();
+  html += '<div class="card">' +
+    '<h3 class="card-title">+ עדכון מחיר מוצר לפי סופר</h3>' +
+    '<form id="price-add-form">' +
+      '<div class="field"><label>שם המוצר</label>' +
+        '<input class="input" id="pa-name" list="known-products-dl" placeholder="למשל: חלב 3%, עגבניות, ביצים..." required autocomplete="off">' +
+      '</div>' +
+      '<div class="row-2">' +
+        '<div class="field"><label>סופר</label><input class="input" id="pa-store" list="known-stores-dl" placeholder="אושר עד / מחסני להב" required></div>' +
+        '<div class="field"><label>מחיר ליחידה / ק״ג (₪)</label><input class="input" id="pa-price" type="number" step="0.01" min="0.1" placeholder="6.20" required></div>' +
+      '</div>' +
+      '<button type="submit" class="btn-purple" style="width:100%">שמור במחירון ✓</button>' +
+    '</form>' +
+    '<datalist id="known-products-dl">' + knownNames.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+    '<datalist id="known-stores-dl">' + COMMON_STORES.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' +
+  '</div>';
+
+  // 4. Saved Price Book List
+  var pbKeys = Object.keys(S.priceBook || {});
+  var pq = priceSearch.trim().toLowerCase();
+  var shownPB = pbKeys.filter(function (k) {
+    var rec = S.priceBook[k];
+    if (!rec || !rec.prices || !Object.keys(rec.prices).length) return false;
+    if (!pq) return true;
+    if ((rec.name || '').toLowerCase().indexOf(pq) !== -1) return true;
+    return Object.keys(rec.prices).some(function (st) { return st.toLowerCase().indexOf(pq) !== -1; });
+  });
+  html += '<div class="card">' +
+    '<h3 class="card-title">📋 מחירון המוצרים שלי (' + shownPB.length + ')</h3>' +
+    '<div class="search-wrap" style="margin-bottom:10px">' +
+      '<span class="search-icon">' + ICONS.search + '</span>' +
+      '<input class="search-input" id="price-search" type="search" placeholder="חפש מוצר או סופר במחירון..." value="' + esc(priceSearch) + '">' +
+    '</div>';
+  if (!shownPB.length) {
+    html += '<p style="margin:0;font-size:13px;color:var(--muted)">אין עדיין מחירים שמורים. צלמו קבלה למעלה או הזינו מחיר ראשון.</p>';
+  } else {
+    shownPB.forEach(function (k) {
+      var rec = S.priceBook[k];
+      var stores = Object.keys(rec.prices);
+      stores.sort(function (a, b) { return (rec.prices[a].price || 0) - (rec.prices[b].price || 0); });
+      html += '<div class="exp-row" style="flex-direction:column;align-items:stretch;gap:6px">' +
+        '<div style="font-weight:800;color:#fff;font-size:14px">' + esc(rec.name) + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          stores.map(function (st, sIdx) {
+            var pe = rec.prices[st];
+            return '<span style="display:inline-flex;align-items:center;gap:6px;background:' + (sIdx === 0 && stores.length > 1 ? 'rgba(16,185,129,0.18)' : 'rgba(255,255,255,0.06)') + ';border:1px solid ' + (sIdx === 0 && stores.length > 1 ? 'rgba(16,185,129,0.45)' : 'var(--border)') + ';border-radius:10px;padding:4px 8px;font-size:12px">' +
+              '<strong style="color:#fff">' + esc(st) + '</strong>: <span style="color:#6ee7b7;font-weight:800">' + fmtMoney(pe.price) + '</span>' +
+              '<button type="button" data-delprice-key="' + esc(k) + '" data-delprice-store="' + esc(st) + '" style="border:none;background:transparent;color:#fda4af;cursor:pointer;font-weight:900;padding:0 2px" title="מחק מחיר">×</button>' +
+            '</span>';
+          }).join('') +
         '</div>' +
       '</div>';
     });
@@ -1488,19 +2432,87 @@ function renderModals() {
       '</form>' +
     '</div></div>';
   }
+  if (receiptViewerTripIdx >= 0 && S.trips[receiptViewerTripIdx]) {
+    var rt = S.trips[receiptViewerTripIdx];
+    html += '<div class="modal-bg" id="receipt-modal-bg"><div class="modal-card">' +
+      '<h3 class="card-title">🧾 קבלה — ' + esc(rt.store || 'קנייה בסופר') + '</h3>' +
+      '<div style="font-size:13px;color:var(--muted)">' + esc(rt.date || '') + ' · ' + esc(rt.payer || 'משותף') + ' · <strong style="color:#fff">' + fmtMoney(rt.total) + '</strong></div>' +
+      '<img class="receipt-viewer-img" src="' + rt.receiptImg + '" alt="צילום קבלה">' +
+      '<div style="display:flex;gap:8px">' +
+        '<a class="btn-purple" href="' + rt.receiptImg + '" download="receipt-' + esc(rt.date || 'super') + '.jpg" style="flex:1;text-align:center;text-decoration:none">הורד תמונה</a>' +
+        '<button type="button" class="btn-ghost" id="receipt-modal-close" style="flex:1">סגור</button>' +
+      '</div>' +
+    '</div></div>';
+  }
+  if (deleteTripIdx >= 0 && S.trips[deleteTripIdx]) {
+    var dt = S.trips[deleteTripIdx];
+    html += '<div class="modal-bg" id="deltrip-modal-bg"><div class="modal-card">' +
+      '<h3 class="card-title">למחוק את הקנייה מההיסטוריה?</h3>' +
+      '<p style="font-size:13.5px;color:var(--muted);margin:0 0 16px">' + esc(dt.store || 'קנייה בסופר') + ' (' + esc(dt.date || '') + ') בסכום <strong style="color:#fff">' + fmtMoney(dt.total) + '</strong> תימחק לצמיתות מהרשימה (כולל צילום הקבלה אם צורף).</p>' +
+      '<div style="display:flex;gap:8px">' +
+        '<button type="button" class="btn-danger" id="confirm-deltrip-yes" style="flex:1">כן, מחק קנייה</button>' +
+        '<button type="button" class="btn-ghost" id="confirm-deltrip-no" style="flex:1">ביטול</button>' +
+      '</div>' +
+    '</div></div>';
+  }
+  if (receiptSyncOpen && receiptSyncData) {
+    var rs = receiptSyncData;
+    var knownNames = getAllKnownProductNames();
+    html += '<div class="modal-bg" id="rsync-modal-bg"><div class="modal-card" style="max-height:88vh;overflow-y:auto">' +
+      '<h3 class="card-title">🧾 סנכרון מוצרים ומחירים מהקבלה</h3>' +
+      (rs.imgData ? '<img class="receipt-viewer-img" style="max-height:150px;margin:4px 0 10px" src="' + rs.imgData + '" alt="קבלה">' : '') +
+      '<div class="field"><label>בחרי סופר (או הקלידי שם)</label>' +
+        '<div class="store-chips">' +
+          COMMON_STORES.slice(0, 7).map(function (st) {
+            return '<button type="button" class="store-chip ' + (rs.store === st ? 'active' : '') + '" data-rs-store="' + esc(st) + '">' + esc(st) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<input class="input" id="rs-store" value="' + esc(rs.store || '') + '" placeholder="אושר עד / מחסני להב / רמי לוי...">' +
+      '</div>' +
+      '<div style="font-size:12px;font-weight:800;color:#cbd5e1;margin:8px 0 6px">מוצרים ומחירים שזוהו (אפשר לתקן או להוסיף):</div>' +
+      '<div id="rs-items-wrap">' +
+        rs.items.map(function (it, idx) {
+          return '<div class="sync-row">' +
+            '<input class="input" data-rs-name="' + idx + '" list="rs-products-dl" value="' + esc(it.name || '') + '" placeholder="שם מוצר באפליקציה">' +
+            '<input class="input" data-rs-price="' + idx + '" type="number" step="0.01" min="0" value="' + esc(it.price || '') + '" placeholder="₪">' +
+            '<button type="button" class="icon-btn" data-rs-del="' + idx + '" aria-label="מחק">' + ICONS.trash + '</button>' +
+          '</div>';
+        }).join('') +
+      '</div>' +
+      '<datalist id="rs-products-dl">' + knownNames.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+      '<button type="button" class="btn-ghost" id="rs-add-row" style="width:100%;margin:4px 0 12px;font-size:12px">+ הוסף שורת מוצר</button>' +
+      '<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#e2e8f0;margin-bottom:10px;cursor:pointer">' +
+        '<input type="checkbox" id="rs-save-trip"' + (rs.saveTrip ? ' checked' : '') + '> שמור גם כהוצאה בהיסטוריה ושלח לתקציב הבית' +
+      '</label>' +
+      (rs.saveTrip ? (
+        '<div class="row-2">' +
+          '<div class="field"><label>סה״כ קבלה (₪)</label><input class="input" id="rs-total" type="number" step="0.01" min="0" value="' + esc(rs.total || '') + '" placeholder="למשל 340"></div>' +
+          '<div class="field"><label>תאריך</label><input class="input" id="rs-date" type="date" value="' + esc(rs.date || new Date().toISOString().slice(0, 10)) + '"></div>' +
+        '</div>'
+      ) : '') +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button type="button" class="btn-purple" id="rs-confirm-save" style="flex:1">שמור וסנכרן מחירים ✓</button>' +
+        '<button type="button" class="btn-ghost" id="rs-cancel">סגור</button>' +
+      '</div>' +
+    '</div></div>';
+  }
   return html;
 }
 
 function render() {
-  var total = S.items.length;
+  var activeItems = S.items.filter(function (it) { return (it.listType || 'super') === activeList; });
+  var total = activeItems.length;
   var inCartCount = 0;
-  for (var i = 0; i < total; i++) if (S.items[i].inCart) inCartCount++;
+  for (var i = 0; i < total; i++) if (activeItems[i].inCart) inCartCount++;
   var toBuyCount = total - inCartCount;
+  var allToBuy = S.items.filter(function (it) { return !it.inCart; }).length;
+  var allInCart = S.items.filter(function (it) { return it.inCart; }).length;
   var pct = total > 0 ? Math.round((inCartCount / total) * 100) : 0;
 
   var bodyHtml = '';
   if (tab === 'buy') bodyHtml = renderBuyTab();
   else if (tab === 'add') bodyHtml = renderAddTab();
+  else if (tab === 'prices') bodyHtml = renderPricesTab();
   else if (tab === 'regulars') bodyHtml = renderRegularsTab();
   else if (tab === 'cart') bodyHtml = renderCartTab(toBuyCount);
   else if (tab === 'expenses') bodyHtml = renderExpensesTab();
@@ -1546,6 +2558,8 @@ function render() {
         ICONS.list + '<span>לקנות</span></button>' +
       '<button class="dock-btn ' + (tab === 'add' ? 'active' : '') + '" data-tab="add">' +
         ICONS.grid + '<span>להוסיף</span></button>' +
+      '<button class="dock-btn ' + (tab === 'prices' ? 'active' : '') + '" data-tab="prices">' +
+        ICONS.tag + '<span>מחירים</span></button>' +
       '<button class="dock-btn ' + (tab === 'regulars' ? 'active' : '') + '" data-tab="regulars">' +
         ICONS.repeat + '<span>קבועים</span></button>' +
       '<button class="dock-btn ' + (tab === 'cart' ? 'active' : '') + '" data-tab="cart">' +
@@ -1697,7 +2711,11 @@ function bindEvents() {
     if (!(total > 0)) return;
     var bought = S.items.filter(function (it) { return it.inCart; });
     var dateStr = new Date().toISOString().slice(0, 10);
-    S.trips.push({ date: dateStr, store: store || 'קנייה בסופר', total: total, payer: payer, itemsCount: bought.length });
+    var newCartTrip = { date: dateStr, store: store || 'קנייה בסופר', total: total, payer: payer, itemsCount: bought.length };
+    if (pendingReceiptCart) newCartTrip.receiptImg = pendingReceiptCart;
+    S.trips.push(newCartTrip);
+    pendingReceiptCart = null;
+    cartOcrStatus = '';
     S.items = S.items.filter(function (it) { return !it.inCart; });
     save();
     sbPushPurchase(store, total, payer, dateStr, bought);
@@ -1714,7 +2732,11 @@ function bindEvents() {
     var store = (document.getElementById('e-store').value || '').trim();
     var payer = document.getElementById('e-payer').value || 'משותף';
     if (!(total > 0)) return;
-    S.trips.push({ date: dateStr, store: store || 'קנייה בסופר', total: total, payer: payer, itemsCount: 0 });
+    var newExpTrip = { date: dateStr, store: store || 'קנייה בסופר', total: total, payer: payer, itemsCount: 0 };
+    if (pendingReceiptExp) newExpTrip.receiptImg = pendingReceiptExp;
+    S.trips.push(newExpTrip);
+    pendingReceiptExp = null;
+    expOcrStatus = '';
     save();
     sbPushPurchase(store, total, payer, dateStr, []);
     toast('ההוצאה נשמרה ✓');
@@ -1724,13 +2746,52 @@ function bindEvents() {
   if (btnPrint) btnPrint.addEventListener('click', function () { window.print(); });
   var btnCsv = document.getElementById('btn-csv');
   if (btnCsv) btnCsv.addEventListener('click', exportCSV);
-  document.querySelectorAll('[data-deltrip]').forEach(function (el) {
+  /* Receipt Camera & Gallery Inputs */
+  var cartCam = document.getElementById('cart-receipt-cam');
+  if (cartCam) cartCam.addEventListener('change', function () { if (this.files && this.files[0]) handleReceiptFile(this.files[0], 'cart'); this.value = ''; });
+  var cartGal = document.getElementById('cart-receipt-gal');
+  if (cartGal) cartGal.addEventListener('change', function () { if (this.files && this.files[0]) handleReceiptFile(this.files[0], 'cart'); this.value = ''; });
+  var cartClr = document.getElementById('cart-receipt-clear');
+  if (cartClr) cartClr.addEventListener('click', function () { pendingReceiptCart = null; cartOcrStatus = ''; updateReceiptPreviewDOM('cart'); });
+
+  var expCam = document.getElementById('exp-receipt-cam');
+  if (expCam) expCam.addEventListener('change', function () { if (this.files && this.files[0]) handleReceiptFile(this.files[0], 'exp'); this.value = ''; });
+  var expGal = document.getElementById('exp-receipt-gal');
+  if (expGal) expGal.addEventListener('change', function () { if (this.files && this.files[0]) handleReceiptFile(this.files[0], 'exp'); this.value = ''; });
+  var expClr = document.getElementById('exp-receipt-clear');
+  if (expClr) expClr.addEventListener('click', function () { pendingReceiptExp = null; expOcrStatus = ''; updateReceiptPreviewDOM('exp'); });
+
+  document.querySelectorAll('[data-viewreceipt]').forEach(function (el) {
     el.addEventListener('click', function () {
-      S.trips.splice(Number(el.getAttribute('data-deltrip')), 1);
-      save();
+      receiptViewerTripIdx = Number(el.getAttribute('data-viewreceipt'));
       render();
     });
   });
+  var rcClose = document.getElementById('receipt-modal-close');
+  if (rcClose) rcClose.addEventListener('click', function () { receiptViewerTripIdx = -1; render(); });
+  var rcBg = document.getElementById('receipt-modal-bg');
+  if (rcBg) rcBg.addEventListener('click', function (e) { if (e.target === rcBg) { receiptViewerTripIdx = -1; render(); } });
+
+  document.querySelectorAll('[data-deltrip]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      deleteTripIdx = Number(el.getAttribute('data-deltrip'));
+      render();
+    });
+  });
+  var dtYes = document.getElementById('confirm-deltrip-yes');
+  if (dtYes) dtYes.addEventListener('click', function () {
+    if (deleteTripIdx >= 0 && S.trips[deleteTripIdx]) {
+      S.trips.splice(deleteTripIdx, 1);
+      save();
+      toast('הקנייה נמחקה');
+    }
+    deleteTripIdx = -1;
+    render();
+  });
+  var dtNo = document.getElementById('confirm-deltrip-no');
+  if (dtNo) dtNo.addEventListener('click', function () { deleteTripIdx = -1; render(); });
+  var dtBg = document.getElementById('deltrip-modal-bg');
+  if (dtBg) dtBg.addEventListener('click', function (e) { if (e.target === dtBg) { deleteTripIdx = -1; render(); } });
 
   var sbClose = document.getElementById('sb-close');
   if (sbClose) sbClose.addEventListener('click', function () { sbModalOpen = false; render(); });
@@ -1762,7 +2823,7 @@ function bindEvents() {
   });
 
   var clrYes = document.getElementById('confirm-clear-yes');
-  if (clrYes) clrYes.addEventListener('click', function () { S.items = []; clearConfirmOpen = false; save(); toast('הרשימה נוקתה'); render(); });
+  if (clrYes) clrYes.addEventListener('click', function () { S.items = S.items.filter(function (it) { return (it.listType || 'super') !== activeList; }); clearConfirmOpen = false; save(); toast(activeList === 'topups' ? 'רשימת ההשלמות נוקתה' : 'רשימת הסופר נוקתה'); render(); });
   var clrNo = document.getElementById('confirm-clear-no');
   if (clrNo) clrNo.addEventListener('click', function () { clearConfirmOpen = false; render(); });
 
@@ -1791,6 +2852,148 @@ function bindEvents() {
     toast('המוצר עודכן ✓');
     render();
   });
+
+
+  /* List switcher (Supermarket vs Top-ups) & quick top-up chips */
+  document.querySelectorAll('[data-listtype]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeList = btn.getAttribute('data-listtype') || 'super';
+      render();
+    });
+  });
+  document.querySelectorAll('[data-quicktopup]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      addOrBumpItem(btn.getAttribute('data-quicktopup'), btn.getAttribute('data-qtcat') || 'אחר', 1, '', '', 'topups');
+    });
+  });
+
+  /* Prices Tab: Receipt Scan, Compare Scope, Manual Price Add, Delete Price, Search */
+  var priceCam = document.getElementById('price-receipt-cam');
+  if (priceCam) priceCam.addEventListener('change', function () { if (this.files && this.files[0]) handleReceiptFile(this.files[0], 'prices'); this.value = ''; });
+  var priceGal = document.getElementById('price-receipt-gal');
+  if (priceGal) priceGal.addEventListener('change', function () { if (this.files && this.files[0]) handleReceiptFile(this.files[0], 'prices'); this.value = ''; });
+  var openManualSync = document.getElementById('open-manual-receipt-sync');
+  if (openManualSync) openManualSync.addEventListener('click', function () {
+    openReceiptSyncModal({ store: '', total: null, date: new Date().toISOString().slice(0, 10), items: [{ rawName: '', name: '', price: '' }] }, null, 'prices');
+  });
+  document.querySelectorAll('[data-cmpscope]').forEach(function (btn) {
+    btn.addEventListener('click', function () { priceCompareScope = btn.getAttribute('data-cmpscope'); render(); });
+  });
+  var priceAddForm = document.getElementById('price-add-form');
+  if (priceAddForm) priceAddForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pName = (document.getElementById('pa-name').value || '').trim();
+    var pStore = (document.getElementById('pa-store').value || '').trim();
+    var pVal = parseFloat(document.getElementById('pa-price').value);
+    if (!pName || !pStore || !(pVal > 0)) return;
+    setProductStorePrice(pName, pStore, pVal);
+    save();
+    toast('נשמר מחיר ' + pName + ' ב' + pStore + ' (' + fmtMoney(pVal) + ') ✓');
+    render();
+  });
+  var priceSearchEl = document.getElementById('price-search');
+  if (priceSearchEl) priceSearchEl.addEventListener('input', function (e) {
+    priceSearch = e.target.value;
+    var pos = e.target.selectionStart;
+    render();
+    var el = document.getElementById('price-search');
+    if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+  });
+  document.querySelectorAll('[data-delprice-key]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var k = btn.getAttribute('data-delprice-key');
+      var st = btn.getAttribute('data-delprice-store');
+      if (S.priceBook && S.priceBook[k] && S.priceBook[k].prices) {
+        delete S.priceBook[k].prices[st];
+        if (!Object.keys(S.priceBook[k].prices).length) delete S.priceBook[k];
+        save();
+        toast('המחיר נמחק');
+        render();
+      }
+    });
+  });
+
+  /* Receipt Price Sync Modal Events */
+  function syncModalDraftFromDOM() {
+    if (!receiptSyncData) return;
+    var stEl = document.getElementById('rs-store');
+    if (stEl) receiptSyncData.store = stEl.value.trim();
+    var totEl = document.getElementById('rs-total');
+    if (totEl) receiptSyncData.total = totEl.value;
+    var dtEl = document.getElementById('rs-date');
+    if (dtEl) receiptSyncData.date = dtEl.value;
+    document.querySelectorAll('[data-rs-name]').forEach(function (el) {
+      var idx = Number(el.getAttribute('data-rs-name'));
+      if (receiptSyncData.items[idx]) receiptSyncData.items[idx].name = el.value;
+    });
+    document.querySelectorAll('[data-rs-price]').forEach(function (el) {
+      var idx = Number(el.getAttribute('data-rs-price'));
+      if (receiptSyncData.items[idx]) receiptSyncData.items[idx].price = el.value;
+    });
+  }
+  document.querySelectorAll('[data-rs-store]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      syncModalDraftFromDOM();
+      receiptSyncData.store = btn.getAttribute('data-rs-store');
+      render();
+    });
+  });
+  var rsAddRow = document.getElementById('rs-add-row');
+  if (rsAddRow) rsAddRow.addEventListener('click', function () {
+    syncModalDraftFromDOM();
+    receiptSyncData.items.push({ rawName: '', name: '', price: '' });
+    render();
+  });
+  document.querySelectorAll('[data-rs-del]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      syncModalDraftFromDOM();
+      receiptSyncData.items.splice(Number(btn.getAttribute('data-rs-del')), 1);
+      render();
+    });
+  });
+  var rsSaveTrip = document.getElementById('rs-save-trip');
+  if (rsSaveTrip) rsSaveTrip.addEventListener('change', function () {
+    syncModalDraftFromDOM();
+    receiptSyncData.saveTrip = !!this.checked;
+    render();
+  });
+  var rsCancel = document.getElementById('rs-cancel');
+  if (rsCancel) rsCancel.addEventListener('click', function () { receiptSyncOpen = false; receiptSyncData = null; render(); });
+  var rsBg = document.getElementById('rsync-modal-bg');
+  if (rsBg) rsBg.addEventListener('click', function (e) { if (e.target === rsBg) { receiptSyncOpen = false; receiptSyncData = null; render(); } });
+  var rsConfirm = document.getElementById('rs-confirm-save');
+  if (rsConfirm) rsConfirm.addEventListener('click', function () {
+    syncModalDraftFromDOM();
+    var store = (receiptSyncData.store || '').trim();
+    if (!store) { toast('נא לבחור או להקליד שם סופר'); return; }
+    var dateStr = receiptSyncData.date || new Date().toISOString().slice(0, 10);
+    var savedCount = 0;
+    var itemsSum = 0;
+    (receiptSyncData.items || []).forEach(function (it) {
+      var nm = String(it.name || '').trim();
+      var pr = parseFloat(it.price);
+      if (nm && pr > 0) {
+        setProductStorePrice(nm, store, pr, dateStr);
+        savedCount++;
+        itemsSum += pr;
+      }
+    });
+    if (receiptSyncData.saveTrip) {
+      var tot = parseFloat(receiptSyncData.total) || Math.round(itemsSum * 100) / 100;
+      if (tot > 0) {
+        var newTrip = { date: dateStr, store: store, total: tot, payer: receiptSyncData.payer || 'משותף', itemsCount: savedCount };
+        if (receiptSyncData.imgData) newTrip.receiptImg = receiptSyncData.imgData;
+        S.trips.push(newTrip);
+        sbPushPurchase(store, tot, newTrip.payer, dateStr, receiptSyncData.items || []);
+      }
+    }
+    save();
+    receiptSyncOpen = false;
+    receiptSyncData = null;
+    toast('סונכרנו ' + savedCount + ' מחירים ל' + store + ' ✓');
+    render();
+  });
+
 }
 
 sbInit();
